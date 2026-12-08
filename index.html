@@ -420,7 +420,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v97";
+  var VERSION = "v98";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE"];
@@ -860,7 +860,14 @@
         });
       });
     }
-    if (isIsin(sym)) return fetchQuoteLS(sym);
+    if (isIsin(sym)) {
+      return fetchQuoteLS(sym).then(function (q) {
+        // Liefert L&S (noch) nichts, springt - falls hinterlegt - der
+        // Nasdaq-Kurs in Dollar ein, umgerechnet in Euro.
+        if (!q.ok && USD_FALLBACK[sym]) return fetchQuoteUsdAlsEur(sym, USD_FALLBACK[sym]);
+        return q;
+      });
+    }
     var y = fetchQuoteYahoo(sym);
     if (inOffHours() && AH_ISIN[sym]) {
       return Promise.all([y, fetchQuoteLS(AH_ISIN[sym])]).then(function (r) {
@@ -1031,6 +1038,29 @@
       .catch(function () {
         return { symbol: isin, ok: false };
       });
+  }
+
+  // ---- Dollar-Ersatzkurs fuer ISINs, die L&S noch nicht fuehrt ----
+  // Opera: Stammaktie (KYG677001078) seit 8.12.2026 neu gelistet, L&S hat
+  // dafuer noch keine Kurse (intraday leer, history = [[0,null]]).
+  // Sobald L&S Daten liefert, greift diese Umrechnung nicht mehr.
+  var USD_FALLBACK = { "KYG677001078": "OPRA" };
+  function fetchQuoteUsdAlsEur(isin, ySym) {
+    return Promise.all([fetchQuoteYahoo(ySym), fetchQuoteYahoo("EURUSD=X")])
+      .then(function (r) {
+        var q = r[0], fx = r[1];
+        if (!q.ok || !fx.ok || !q.price || !fx.price) return { symbol: isin, ok: false };
+        return {
+          symbol: isin, ok: true,
+          price: q.price / fx.price,   // EURUSD=X = Dollar je Euro
+          pct: q.pct,                  // Tagesbewegung in Dollar
+          name: (q.name || isin) + " (Nasdaq, in EUR umgerechnet)",
+          exchange: "Nasdaq (USD \u2192 EUR)",
+          currency: "EUR",
+          time: q.time
+        };
+      })
+      .catch(function () { return { symbol: isin, ok: false }; });
   }
 
   // ---- Yahoo Chart-Endpoint über Proxy, mit Fallback ----
