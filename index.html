@@ -420,7 +420,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v96";
+  var VERSION = "v97";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE"];
@@ -514,6 +514,43 @@
     catch (e) { return DEFAULT_SYMBOLS.slice(); }
   }
   function setSymbols(arr) { storeSet("symbols_de", JSON.stringify(arr)); }
+
+  // ---- ISIN-Umstellungen ----------------------------------------------
+  // Aendert ein Wert seine ISIN (Umtausch, Fusion), wird sie einmalig in
+  // Kacheln, Namen und Depotdaten auf die neue umgeschrieben. Der Kaufkurs
+  // und alle anderen Felder bleiben unveraendert.
+  // Opera: ADS (US68373M1071) wurde am 4.12.2026 in Stammaktien getauscht.
+  var ISIN_ALIAS = { "US68373M1071": "KYG677001078" };
+  LABELS["KYG677001078"] = "OPERA";
+  function migrateIsins() {
+    try {
+      var syms = getSymbols(), changed = false, seen = {};
+      var out = [];
+      syms.forEach(function (s) {
+        var n = ISIN_ALIAS[s] || s;
+        if (n !== s) changed = true;
+        if (seen[n]) { changed = true; return; }
+        seen[n] = true; out.push(n);
+      });
+      if (changed) setSymbols(out);
+
+      var m = getCustomLabels(), mc = false;
+      Object.keys(ISIN_ALIAS).forEach(function (o) {
+        if (m[o]) { if (!m[ISIN_ALIAS[o]]) m[ISIN_ALIAS[o]] = m[o]; delete m[o]; mc = true; }
+      });
+      if (mc) storeSet("customLabels", JSON.stringify(m));
+
+      var raw = storeGet("depotData");
+      if (raw) {
+        var d = JSON.parse(raw), dc = false;
+        (d.positionen || []).forEach(function (p) {
+          if (ISIN_ALIAS[p.symbol]) { p.symbol = ISIN_ALIAS[p.symbol]; dc = true; }
+        });
+        if (dc) storeSet("depotData", JSON.stringify(d));
+      }
+    } catch (e) {}
+  }
+  migrateIsins();
 
   // ---- Farblogik: nichtlineare Skala ----
   // 0 bis 3 % nutzen ~80 % der Farbtiefe (feine Differenzierung im Alltag),
