@@ -420,7 +420,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v99";
+  var VERSION = "v100";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE"];
@@ -565,6 +565,58 @@
     } catch (e) {}
   }
   migrateHypoKacheln();
+
+  // ---- Verlauf misst den Gewinn, nicht den Depotwert -------------------
+  // Der reine Depotwert springt, sobald Geld zu- oder abfliesst - beim
+  // Verkauf eines ganzen Depots um dessen vollen Wert. Aufgezeichnet wird
+  // der Gewinn: offene Positionen (Wert minus Einstand plus Dividenden)
+  // plus alles, was bis dahin realisiert wurde. Ein Kauf erhoeht Wert und
+  // Einstand gleichermassen, ein Verkauf schiebt den unrealisierten Teil
+  // in den realisierten - beides hebt sich auf. Nur Kurse bewegen die Linie.
+  function realisiertBis(datum) {
+    var d = getDepotData();
+    var v = (d && Array.isArray(d.verkauft)) ? d.verkauft : [];
+    var s = 0;
+    v.forEach(function (x) { if (x.v && x.v <= datum) s += (x.n || 0); });
+    return s;
+  }
+  function einstandBasis() {
+    var d = getDepotData();
+    if (!d) return 0;
+    var s = 0;
+    d.positionen.forEach(function (p) {
+      s += p.stueck * p.kaufkurs - (p.dividenden || 0);
+    });
+    return s;
+  }
+  // Einstand zu einem Stichtag: der heutige plus alles, was seither
+  // verkauft wurde - dessen Einstand steckte damals noch im Depot.
+  // Die Betraege stammen aus dem Journal im Geraet, nicht aus dem Code.
+  function einstandAm(datum) {
+    var d = getDepotData();
+    var v = (d && Array.isArray(d.verkauft)) ? d.verkauft : [];
+    var s = einstandBasis();
+    v.forEach(function (x) { if (x.v && x.v > datum) s += (x.b || 0); });
+    return s;
+  }
+  // Die alte Wertkurve wird einmalig in eine Gewinnkurve umgerechnet.
+  // Der Einstand lag seit Beginn der Aufzeichnung konstant; vor dem
+  // 28.12.2026 kommt der Einstand der Hypo-Werte dazu.
+  function migrateHistGewinn() {
+    try {
+      if (storeGet("mig_histgewinn") === "1") return;
+      var basis = einstandBasis();
+      if (!basis) return; // ohne Depotdaten beim naechsten Start erneut
+      var alt = JSON.parse(storeGet("histDepot") || "{}");
+      var neu = {};
+      Object.keys(alt).forEach(function (k) {
+        neu[k] = Math.round(alt[k] - einstandAm(k) + realisiertBis(k));
+      });
+      storeSet("histGewinn", JSON.stringify(neu));
+      storeSet("mig_histgewinn", "1");
+    } catch (e) {}
+  }
+  migrateHistGewinn();
 
   // ---- Farblogik: nichtlineare Skala ----
   // 0 bis 3 % nutzen ~80 % der Farbtiefe (feine Differenzierung im Alltag),
@@ -1596,12 +1648,22 @@
       var keys = Object.keys(m).sort();
       while (keys.length > 120) { delete m[keys.shift()]; }
       storeSet("histDepot", JSON.stringify(m));
+
+      // Gewinnkurve: zu- und abflussbereinigt
+      var basis = einstandBasis();
+      if (basis) {
+        var g = JSON.parse(storeGet("histGewinn") || "{}");
+        g[key] = Math.round(value - basis + realisiertBis(key));
+        var gk = Object.keys(g).sort();
+        while (gk.length > 120) { delete g[gk.shift()]; }
+        storeSet("histGewinn", JSON.stringify(g));
+      }
     } catch (e) {}
   }
   // Auswahl waechst mit der Datenmenge: ein 90-Tage-Fenster wird erst
   // angeboten, wenn es auch 90 Tage gibt. 0 = gesamter Zeitraum.
   function histTage() {
-    try { return Object.keys(JSON.parse(storeGet("histDepot") || "{}")).length; }
+    try { return Object.keys(JSON.parse(storeGet("histGewinn") || "{}")).length; }
     catch (e) { return 0; }
   }
   function histWindows() {
@@ -1623,7 +1685,7 @@
   // Eine einzelne Verlaufskarte fuer ein bestimmtes Zeitfenster
   function histCardHtml(idx) {
     var m;
-    try { m = JSON.parse(storeGet("histDepot") || "{}"); } catch (e) { return ""; }
+    try { m = JSON.parse(storeGet("histGewinn") || "{}"); } catch (e) { return ""; }
     var allKeys = Object.keys(m).sort();
     if (allKeys.length < 2) return "";
     var list = histWindows();
@@ -1647,7 +1709,7 @@
     var delta = endVal - startVal;
     var cls = delta >= 0 ? "pos" : "neg";
     return '<div class="hist-slot"><div class="hist-card">' +
-      '<div class="hc-top"><span>Verlauf: ' + label + '</span>' +
+      '<div class="hc-top"><span>Gewinn: ' + label + '</span>' +
       '<span class="hc-delta ' + cls + '">seit ' + startTxt + ' ' +
       (delta >= 0 ? "+" : "") + fmtEur0(delta) + ' \u20ac</span></div>' +
       '<svg viewBox="0 0 100 34" preserveAspectRatio="none">' +
@@ -1860,7 +1922,7 @@
 
   // Import
 
-  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy", "mig_hypo_kacheln"];
+  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy", "mig_hypo_kacheln", "histDepot", "histGewinn", "mig_histgewinn"];
   function tryImport(text) {
     var d = JSON.parse(text);
     if (d && d.app === "watchlist-backup" && d.data) {
