@@ -420,7 +420,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v98";
+  var VERSION = "v99";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE"];
@@ -551,6 +551,20 @@
     } catch (e) {}
   }
   migrateIsins();
+
+  // ---- Einmalig: verkaufte Hypo-Werte von der Watchlist nehmen ----------
+  // Das Depot ist am 28.12.2026 aufgeloest worden; die Kacheln lagen aber
+  // in einer eigenen Liste und blieben daher stehen.
+  var HYPO_WEG = ["SLVR.DE", "RDC.DE", "ADN1.DE", "U6Z.DE"];
+  function migrateHypoKacheln() {
+    try {
+      if (storeGet("mig_hypo_kacheln") === "1") return;
+      var arr = getSymbols().filter(function (s) { return HYPO_WEG.indexOf(s) === -1; });
+      if (arr.length) setSymbols(arr);
+      storeSet("mig_hypo_kacheln", "1");
+    } catch (e) {}
+  }
+  migrateHypoKacheln();
 
   // ---- Farblogik: nichtlineare Skala ----
   // 0 bis 3 % nutzen ~80 % der Farbtiefe (feine Differenzierung im Alltag),
@@ -1846,7 +1860,7 @@
 
   // Import
 
-  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy"];
+  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy", "mig_hypo_kacheln"];
   function tryImport(text) {
     var d = JSON.parse(text);
     if (d && d.app === "watchlist-backup" && d.data) {
