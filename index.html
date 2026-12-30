@@ -119,6 +119,9 @@
   .tile.marked.light::before {
     background: #a9d0ff;
   }
+  .tile.marked.lighter::before {
+    background: #d6e8ff;
+  }
   .tile.marked.gold::before {
     background: linear-gradient(90deg, #b8860b, #ffd700, #b8860b);
   }
@@ -420,12 +423,13 @@
 (function () {
   "use strict";
 
-  var VERSION = "v102";
+  var VERSION = "v103";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
-  var MARKED = ["VWCE.DE", "IUSN.DE"];
+  var MARKED = ["VWCE.DE", "IUSN.DE", "IE00BP3QZ825"];
   var MARKED_GOLD = ["GOLDOZ"]; // goldener Kopfbalken + Stern
   var MARKED_LIGHT = ["IUSN.DE"]; // hellerer Balken: kleinere Kernposition
+  var MARKED_LIGHTER = ["IE00BP3QZ825"]; // noch heller: kleinste Kernposition
   function labelWithMark(sym) {
     var star = MARKED.indexOf(sym) !== -1 || MARKED_GOLD.indexOf(sym) !== -1;
     return (star ? "★ " : "") + labelFor(sym);
@@ -738,7 +742,9 @@
       if (q.ok) {
         d.className = "tile";
         if (MARKED.indexOf(q.symbol) !== -1) {
-          d.className += " marked" + (MARKED_LIGHT.indexOf(q.symbol) !== -1 ? " light" : "");
+          d.className += " marked";
+          if (MARKED_LIGHTER.indexOf(q.symbol) !== -1) d.className += " lighter";
+          else if (MARKED_LIGHT.indexOf(q.symbol) !== -1) d.className += " light";
         }
         if (MARKED_GOLD.indexOf(q.symbol) !== -1) d.className += " marked gold";
         // Aufleuchten, wenn sich der Kurs seit dem letzten Update bewegt hat
