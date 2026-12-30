@@ -420,7 +420,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v101";
+  var VERSION = "v102";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE"];
@@ -566,10 +566,27 @@
       if (storeGet("mig_hypo_kacheln") === "1") return;
       var arr = getSymbols().filter(function (s) { return HYPO_WEG.indexOf(s) === -1; });
       if (arr.length) setSymbols(arr);
-      storeSet("mig_hypo_kacheln", "1");
+      storeSet("mig_hypo_kacheln", "mig_kacheln_dez26", "1");
     } catch (e) {}
   }
   migrateHypoKacheln();
+
+  // ---- Einmalig: Kacheln fuer die Kaeufe vom 30.12.2026 ----------------
+  // Alle vier laufen als ISIN ueber Lang & Schwarz. Laeuft genau einmal,
+  // ein spaeter geloeschter Wert kommt also nicht wieder.
+  var NEUE_KACHELN = ["CA15101Q2071", "KYG6683N1034", "US75734B1008", "IE00BP3QZ825"];
+  function migrateNeueKacheln() {
+    try {
+      if (storeGet("mig_kacheln_dez26") === "1") return;
+      var arr = getSymbols();
+      NEUE_KACHELN.forEach(function (s) {
+        if (arr.indexOf(s) === -1) arr.push(s);
+      });
+      setSymbols(arr);
+      storeSet("mig_kacheln_dez26", "1");
+    } catch (e) {}
+  }
+  migrateNeueKacheln();
 
   // ---- Verlauf misst den Gewinn, nicht den Depotwert -------------------
   // Der reine Depotwert springt, sobald Geld zu- oder abfliesst - beim
@@ -1927,7 +1944,7 @@
 
   // Import
 
-  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy", "mig_hypo_kacheln", "histDepot", "histGewinn", "mig_histgewinn"];
+  var BACKUP_KEYS = ["symbols_de", "customLabels", "depotData", "goldCalib", "workerProxy", "mig_hypo_kacheln", "mig_kacheln_dez26", "histDepot", "histGewinn", "mig_histgewinn"];
   function tryImport(text) {
     var d = JSON.parse(text);
     if (d && d.app === "watchlist-backup" && d.data) {
