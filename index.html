@@ -120,7 +120,7 @@
     background: #a9d0ff;
   }
   .tile.marked.lighter::before {
-    background: #d6e8ff;
+    background: rgba(169, 208, 255, .55);
   }
   .tile.marked.gold::before {
     background: linear-gradient(90deg, #b8860b, #ffd700, #b8860b);
@@ -423,13 +423,13 @@
 (function () {
   "use strict";
 
-  var VERSION = "v103";
+  var VERSION = "v104";
 
   // Diese Werte werden markiert: Stern im Namen + blauer Kopfbalken
   var MARKED = ["VWCE.DE", "IUSN.DE", "IE00BP3QZ825"];
   var MARKED_GOLD = ["GOLDOZ"]; // goldener Kopfbalken + Stern
   var MARKED_LIGHT = ["IUSN.DE"]; // hellerer Balken: kleinere Kernposition
-  var MARKED_LIGHTER = ["IE00BP3QZ825"]; // noch heller: kleinste Kernposition
+  var MARKED_LIGHTER = ["IE00BP3QZ825"]; // Small-Cap-Blau halb durchsichtig: tritt am staerksten zurueck
   function labelWithMark(sym) {
     var star = MARKED.indexOf(sym) !== -1 || MARKED_GOLD.indexOf(sym) !== -1;
     return (star ? "★ " : "") + labelFor(sym);
